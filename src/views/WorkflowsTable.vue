@@ -24,12 +24,48 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
     <v-row no-gutters>
       <v-col>
         <v-data-table
-          :headers="$options.headers"
+          :headers="displayHeaders"
           :items="workflowsTable"
           hover
           data-cy="workflows-table"
           style="font-size: 1rem;"
         >
+          <template #header.icon>
+            <v-btn
+              icon
+              size="small"
+              density="comfortable"
+              variant="text"
+              v-tooltip="'Table settings'"
+            >
+              <v-icon :icon="icons.mdiCog"/>
+              <v-menu
+                activator="parent"
+                :close-on-content-click="false"
+              >
+                <v-card>
+                  <v-list
+                    v-model:selected="displayHeadersList"
+                    selectable
+                    select-strategy="independent"
+                    density="compact"
+                  >
+                    <v-list-subheader>Columns</v-list-subheader>
+                    <template
+                      v-for="header in headers"
+                      :key="header.key"
+                    >
+                      <v-checkbox-list-item
+                        v-if="header.hideable"
+                        :title="header.title"
+                        :value="header.key"
+                      />
+                    </template>
+                  </v-list>
+                </v-card>
+              </v-menu>
+            </v-btn>
+          </template>
           <template #item="{ props, item }">
             <v-defaults-provider
               :defaults="{
@@ -67,12 +103,15 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 </template>
 
 <script>
+import { computed } from 'vue'
+import { useLocalStorage } from '@vueuse/core'
 import { mapState, mapGetters } from 'vuex'
 import { i18n } from '@/i18n'
-import { mdiTable } from '@mdi/js'
+import { mdiCog, mdiTable } from '@mdi/js'
 import SubscriptionQuery from '@/model/SubscriptionQuery.model'
 import subscriptionComponentMixin from '@/mixins/subscriptionComponent'
 import WorkflowIcon from '@/components/cylc/gscan/WorkflowIcon.vue'
+import VCheckboxListItem from '@/components/cylc/VCheckboxListItem.vue'
 import gql from 'graphql-tag'
 import { formatDatetime, humanDuration } from '@/utils/datetime'
 
@@ -116,12 +155,70 @@ export default {
 
   components: {
     WorkflowIcon,
+    VCheckboxListItem,
   },
 
   setup () {
+    const headers = [
+      {
+        title: '',
+        key: 'icon',
+        sortable: false,
+      },
+      {
+        title: i18n.global.t('Workflows.tableColumnName'),
+        key: 'tokens.workflow',
+        sortable: true,
+      },
+      {
+        title: 'Status',
+        key: 'node.status',
+        sortable: true,
+        hideable: true,
+      },
+      {
+        title: 'Cylc Version',
+        key: 'node.cylcVersion',
+        sortable: true,
+        hideable: true,
+      },
+      {
+        title: i18n.global.t('Workflows.tableColumnOwner'),
+        key: 'node.owner',
+        sortable: true,
+        hideable: true,
+      },
+      {
+        title: i18n.global.t('Workflows.tableColumnHost'),
+        key: 'node.host',
+        sortable: true,
+        hideable: true,
+      },
+      {
+        title: i18n.global.t('Workflows.tableColumnPort'),
+        key: 'node.port',
+        sortable: false,
+        hideable: true,
+      },
+      {
+        title: 'Last Activity',
+        key: 'node.lastUpdated',
+        sortable: true,
+        hideable: true,
+      },
+    ]
+    const displayHeadersList = useLocalStorage('workflowsTableDisplayCols', headers.map((h) => h.key))
+    const displayHeaders = computed(() =>
+      headers.filter((h) => displayHeadersList.value.includes(h.key))
+    )
+
     return {
+      headers,
+      displayHeaders,
+      displayHeadersList,
       formatDatetime,
       icons: {
+        mdiCog,
         mdiTable,
       },
     }
@@ -174,48 +271,5 @@ export default {
       }
     },
   },
-
-  headers: [
-    {
-      sortable: false,
-      title: '',
-      key: 'icon',
-    },
-    {
-      sortable: true,
-      title: i18n.global.t('Workflows.tableColumnName'),
-      key: 'tokens.workflow',
-    },
-    {
-      sortable: true,
-      title: 'Status',
-      key: 'node.status',
-    },
-    {
-      sortable: true,
-      title: 'Cylc Version',
-      key: 'node.cylcVersion',
-    },
-    {
-      sortable: true,
-      title: i18n.global.t('Workflows.tableColumnOwner'),
-      key: 'node.owner',
-    },
-    {
-      sortable: true,
-      title: i18n.global.t('Workflows.tableColumnHost'),
-      key: 'node.host',
-    },
-    {
-      sortable: false,
-      title: i18n.global.t('Workflows.tableColumnPort'),
-      key: 'node.port',
-    },
-    {
-      sortable: true,
-      title: 'Last Activity',
-      key: 'node.lastUpdated',
-    },
-  ],
 }
 </script>
