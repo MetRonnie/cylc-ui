@@ -54,11 +54,17 @@ fragment AddedDelta on Added {
   taskProxies(ids: [$taskID]) {
     ...TaskProxyData
   }
+  jobs(ids: [$taskID]) {
+    ...JobData
+  }
 }
 
 fragment UpdatedDelta on Updated {
   taskProxies(ids: [$taskID]) {
     ...TaskProxyData
+  }
+  jobs(ids: [$taskID]) {
+    ...JobData
   }
 }
 
@@ -75,10 +81,6 @@ fragment TaskProxyData on TaskProxy {
 
   task {
     ...TaskDefinitionData
-  }
-
-  jobs {
-    ...JobData
   }
 
   prerequisites {
@@ -151,13 +153,6 @@ function jobObjToNode (job) {
   }
 }
 
-function rebuildTaskChildren (taskNode, taskData) {
-  taskNode.children = []
-  for (const job of taskData.jobs) {
-    taskNode.children.push(jobObjToNode(job))
-  }
-}
-
 export default {
   name: 'InfoView',
 
@@ -203,21 +198,24 @@ export default {
         // Custom next callback for standalone subscription; deltas are not automatically applied to the store
         ({ data }) => {
           const { added, updated } = data?.deltas ?? {}
+          // TODO: jobs array wiped by empty added.jobs / updated.jobs?
           if (added) {
             // store the task info
             Object.assign(this.task, added.taskProxies[0])
 
             // construct a dummy "node" like to make it look like a node in the central data store
             Object.assign(this.taskNode, taskObjToNode(this.task))
-            rebuildTaskChildren(this.taskNode, this.task)
+            this.taskNode.children = added.jobs?.map(jobObjToNode) ?? []
           }
           if (updated) {
-            if (updated?.taskProxies) {
+            if (updated.taskProxies?.length) {
               Object.assign(this.task, updated.taskProxies[0])
             }
-            rebuildTaskChildren(this.taskNode, this.task)
+            if (updated.jobs?.length) {
+              this.taskNode.children = updated.jobs.map(jobObjToNode)
+            }
           }
-        }
+        },
       )
     },
   },
